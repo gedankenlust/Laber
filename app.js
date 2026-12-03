@@ -239,12 +239,25 @@ document.addEventListener('DOMContentLoaded', () => {
       lblSettingAutoTranslate: 'Sofort übersetzen beim Einfügen',
       descSettingAutoTranslate: 'Startet die Übersetzung direkt nach Klick auf „Einfügen“ oder Datei-Ablegen',
       lblSettingTranslationModel: 'ÜBERSETZUNGSMODELL',
-      descSettingTranslationModel: 'Lokales Ollama-Modell für Übersetzungen',
+      descSettingTranslationModel: 'Lokales Ollama-Modell für Übersetzungen (Standard: TranslateGemma)',
       lblSettingWritingModel: 'SCHREIBMODELL',
-      descSettingWritingModel: 'Lokales Ollama-Modell für Polieren und Antwortentwürfe',
+      descSettingWritingModel: 'Lokales Ollama-Modell für Polieren und Antwortentwürfe (Tipp: Gemma 4)',
+      lblRefreshModels: 'Modelle prüfen',
+      lblCopyInstallCmd: 'Kopieren',
+      modelInstallHintText: 'Noch nicht lokal installiert. Im Terminal ausführen:',
+      modelInstallHintOffline: 'Ollama scheint nicht zu laufen. Starte Ollama und lade bei Bedarf:',
+      modelsRefreshed: (count) => `${count} lokale Ollama-Modelle gefunden`,
+      modelsRefreshError: 'Ollama ist lokal nicht erreichbar (Port 11434)',
+      modelTagInstalled: 'installiert',
+      modelTagNew: 'neu',
+      modelGroupInstalled: 'Installiert (Ollama)',
+      modelGroupRecommended: 'Empfohlene Gemma-Modelle',
+      modelGroupOther: 'Sonstiges',
+      modelOptionCustom: 'Eigenes Modell eingeben...',
+      saveAppSettingsBtn: 'Speichern',
       toastSettingsSaved: 'Einstellungen gespeichert',
       modelMissing: (model) => `Ollama-Modell nicht installiert: ${model}`,
-      persistenceFallback: 'SQLite ist nicht verfügbar – Laber verwendet den Browser-Speicher als Fallback.',
+      persistenceFallback: 'SQLite ist nicht verfügbar, daher verwendet Laber den Browser-Speicher als Fallback.',
       polishLanguageMismatch: (language) => `Das Schreibmodell hat nicht auf ${language} geantwortet. Es wurde kein falsches Ergebnis gespeichert.`,
       polishStyles: {
         formal: 'B2B Formell & Höflich',
@@ -438,12 +451,25 @@ document.addEventListener('DOMContentLoaded', () => {
       lblSettingAutoTranslate: 'Auto-translate on paste',
       descSettingAutoTranslate: 'Starts translation immediately after clicking Paste or dropping a file',
       lblSettingTranslationModel: 'TRANSLATION MODEL',
-      descSettingTranslationModel: 'Local Ollama model used for translations',
+      descSettingTranslationModel: 'Local Ollama model used for translations (default: TranslateGemma)',
       lblSettingWritingModel: 'WRITING MODEL',
-      descSettingWritingModel: 'Local Ollama model used for polishing and reply drafts',
+      descSettingWritingModel: 'Local Ollama model used for polishing and reply drafts (tip: Gemma 4)',
+      lblRefreshModels: 'Check models',
+      lblCopyInstallCmd: 'Copy',
+      modelInstallHintText: 'Not installed locally yet. Run in Terminal:',
+      modelInstallHintOffline: 'Ollama appears to be offline. Start Ollama and pull if needed:',
+      modelsRefreshed: (count) => `${count} local Ollama models detected`,
+      modelsRefreshError: 'Ollama is not reachable locally (port 11434)',
+      modelTagInstalled: 'installed',
+      modelTagNew: 'new',
+      modelGroupInstalled: 'Installed (Ollama)',
+      modelGroupRecommended: 'Recommended Gemma models',
+      modelGroupOther: 'Other',
+      modelOptionCustom: 'Enter custom model...',
+      saveAppSettingsBtn: 'Save',
       toastSettingsSaved: 'Settings saved',
       modelMissing: (model) => `Ollama model is not installed: ${model}`,
-      persistenceFallback: 'SQLite is unavailable – Laber is using browser storage as a fallback.',
+      persistenceFallback: 'SQLite is unavailable, so Laber is using browser storage as a fallback.',
       polishLanguageMismatch: (language) => `The writing model did not answer in ${language}. The incorrect result was not saved.`,
       polishStyles: {
         formal: 'B2B Formal & Polite',
@@ -462,6 +488,23 @@ document.addEventListener('DOMContentLoaded', () => {
     writingModel: 'gemma3:4b'
   };
 
+  const RECOMMENDED_MODELS = {
+    translation: [
+      { id: 'translategemma:latest', noteDe: '4B · Standard', noteEn: '4B · Default' },
+      { id: 'translategemma:12b', noteDe: '12B · präziser', noteEn: '12B · higher accuracy' },
+      { id: 'translategemma:27b', noteDe: '27B · max', noteEn: '27B · max' },
+      { id: 'gemma4:e4b', noteDe: 'Gemma 4 · neu', noteEn: 'Gemma 4 · new', isNew: true },
+      { id: 'gemma4:12b', noteDe: 'Gemma 4 · stark', noteEn: 'Gemma 4 · strong', isNew: true }
+    ],
+    writing: [
+      { id: 'gemma4:e4b', noteDe: 'Gemma 4 · Tipp', noteEn: 'Gemma 4 · recommended', isNew: true },
+      { id: 'gemma4:12b', noteDe: 'Gemma 4 · 12B', noteEn: 'Gemma 4 · 12B', isNew: true },
+      { id: 'gemma4:26b', noteDe: 'Gemma 4 · MoE', noteEn: 'Gemma 4 · MoE', isNew: true },
+      { id: 'gemma3:4b', noteDe: 'Gemma 3 · bewährt', noteEn: 'Gemma 3 · classic' },
+      { id: 'gemma3n:e4b', noteDe: 'Gemma 3n · leicht', noteEn: 'Gemma 3n · light' }
+    ]
+  };
+
   let appSettings = loadAppSettings();
   let currentMode = 'translate';
   let currentUILang = localStorage.getItem('laber_ui_lang') || 'de';
@@ -472,6 +515,9 @@ document.addEventListener('DOMContentLoaded', () => {
   let languageDetectionSequence = 0;
   let languagePreviewSequence = 0;
   let installedOllamaModels = [];
+  let ollamaReachable = false;
+  let copyOutputTimer = null;
+  const modelThinkingSupportCache = new Map();
   let modalReturnFocus = null;
   let draftSaveTimer = null;
   let nativePersistenceAvailable = Boolean(window.webkit?.messageHandlers?.laberNative);
@@ -945,6 +991,44 @@ document.addEventListener('DOMContentLoaded', () => {
     $('appSettingsModal').addEventListener('click', (e) => {
       if (e.target === $('appSettingsModal')) closeAppSettingsModal();
     });
+    $('refreshOllamaModelsBtn')?.addEventListener('click', async () => {
+      await checkAndInitializeEngine({ showFeedback: true });
+      syncModelControlsFromInputs();
+    });
+    $('copyModelInstallBtn')?.addEventListener('click', copyModelInstallCommand);
+    [
+      ['settingTranslationModelSelect', 'settingTranslationModel'],
+      ['settingWritingModelSelect', 'settingWritingModel']
+    ].forEach(([selectId, inputId]) => {
+      const select = $(selectId);
+      const input = $(inputId);
+      if (select && input) {
+        select.addEventListener('change', () => {
+          if (select.value === '__custom__') {
+            input.classList.remove('hidden');
+            input.focus();
+            input.select();
+          } else {
+            input.value = select.value;
+            input.classList.add('hidden');
+          }
+          renderModelPresets();
+          updateModelInstallHint();
+        });
+      }
+      if (input) {
+        input.addEventListener('input', () => {
+          renderModelPresets();
+          updateModelInstallHint();
+        });
+        input.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            saveAppSettingsFromModal();
+          }
+        });
+      }
+    });
 
     setupDragAndDrop();
 
@@ -952,10 +1036,11 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!outputText.value) return;
       try {
         await navigator.clipboard.writeText(outputText.value);
-        const original = copyOutputBtn.textContent;
+        clearTimeout(copyOutputTimer);
         copyOutputBtn.textContent = translations[currentUILang].copied;
-        setTimeout(() => {
-          copyOutputBtn.textContent = original;
+        copyOutputTimer = setTimeout(() => {
+          copyOutputBtn.textContent = translations[currentUILang].copy;
+          copyOutputTimer = null;
         }, 1800);
         showToast(translations[currentUILang].toastCopied);
       } catch (error) {
@@ -1136,7 +1221,10 @@ document.addEventListener('DOMContentLoaded', () => {
       lblSettingTranslationModel: 'lblSettingTranslationModel',
       descSettingTranslationModel: 'descSettingTranslationModel',
       lblSettingWritingModel: 'lblSettingWritingModel',
-      descSettingWritingModel: 'descSettingWritingModel'
+      descSettingWritingModel: 'descSettingWritingModel',
+      lblRefreshModels: 'lblRefreshModels',
+      lblCopyInstallCmd: 'lblCopyInstallCmd',
+      saveAppSettingsBtn: 'saveAppSettingsBtn'
     };
 
     Object.entries(textBindings).forEach(([key, id]) => {
@@ -1174,7 +1262,7 @@ document.addEventListener('DOMContentLoaded', () => {
     glossaryTgt.placeholder = t.glossaryTgtPlaceholder;
     sessionName.placeholder = t.sessionPlaceholder;
     $('footerPrivacy').textContent = t.footerPrivacy;
-    $('footerEngine').textContent = `Ollama Engine • ${appSettings.translationModel}`;
+    updateEngineBadge();
     charCount.textContent = t.charCount(inputText.value.length);
 
     const statusTranslations = {
@@ -1209,6 +1297,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     setMode(currentMode);
     updateGlossaryHeading();
+    syncModelControlsFromInputs();
   }
 
   function setPolishStyleSelectLabels(select) {
@@ -2047,22 +2136,74 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  function stripThinkingTags(text) {
+    return String(text || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  }
+
+  async function detectModelThinkingSupport(model, signal) {
+    const key = normalizeModelName(model);
+    if (modelThinkingSupportCache.has(key)) {
+      return modelThinkingSupportCache.get(key);
+    }
+
+    let supportsDisableThinking = false;
+    try {
+      const response = await fetch('http://localhost:11434/api/show', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model }),
+        signal
+      });
+      if (response.ok) {
+        const info = await response.json();
+        const capabilities = Array.isArray(info.capabilities) ? info.capabilities : [];
+        const thinkingValues = Array.isArray(info.thinking?.values) ? info.thinking.values : null;
+        if (capabilities.includes('thinking')) {
+          supportsDisableThinking = !thinkingValues || thinkingValues.includes(false);
+        }
+      }
+    } catch (error) {
+      if (error.name === 'AbortError') throw error;
+    }
+
+    modelThinkingSupportCache.set(key, supportsDisableThinking);
+    return supportsDisableThinking;
+  }
+
   async function generateOllamaText(model, prompt, temperature, signal) {
-    const response = await fetch('http://localhost:11434/api/generate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const supportsDisableThinking = await detectModelThinkingSupport(model, signal);
+    const buildPayload = (includeThinkFalse) => {
+      const payload = {
         model,
         prompt,
         stream: false,
         options: { temperature }
-      }),
+      };
+      if (includeThinkFalse) payload.think = false;
+      return payload;
+    };
+
+    const sendRequest = (includeThinkFalse) => fetch('http://localhost:11434/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildPayload(includeThinkFalse)),
       signal
     });
 
+    let response = await sendRequest(supportsDisableThinking);
+    if (!response.ok && supportsDisableThinking && response.status === 400) {
+      const errorText = await response.text().catch(() => '');
+      if (/think/i.test(errorText)) {
+        modelThinkingSupportCache.set(normalizeModelName(model), false);
+        response = await sendRequest(false);
+      } else {
+        throw new Error(`Ollama Status: ${response.status}`);
+      }
+    }
+
     if (!response.ok) throw new Error(`Ollama Status: ${response.status}`);
     const data = await response.json();
-    const result = data.response ? data.response.trim() : '';
+    const result = stripThinkingTags(data.response || '');
     if (!result) throw new Error('Leere Modellantwort');
     return result;
   }
@@ -2194,11 +2335,11 @@ ${text}`;
       && currentMode === context.mode;
   }
 
-  function beginAIRequest() {
+  function beginAIRequest(modelOverride = null) {
     if (activeAIRequest) activeAIRequest.controller.abort();
     const request = { controller: new AbortController() };
     activeAIRequest = request;
-    setLoading(true);
+    setLoading(true, modelOverride);
     return request;
   }
 
@@ -2213,6 +2354,9 @@ ${text}`;
     activeAIRequest.controller.abort();
     activeAIRequest = null;
     setLoading(false);
+    statusIndicator.textContent = outputText.value
+      ? translations[currentUILang].statusDone
+      : translations[currentUILang].statusReady;
   }
 
   function scheduleDraftSave() {
@@ -2279,6 +2423,8 @@ ${text}`;
 
     $('btnTranslateLabel').textContent = isPolish ? t.btnPolish : t.btnTranslate;
     inputText.placeholder = isPolish ? t.inputPlaceholderPolish : t.inputPlaceholder;
+    updateEngineBadge();
+    updateRTL();
   }
 
   function setupDragAndDrop() {
@@ -2417,17 +2563,206 @@ ${text}`;
     }
   }
 
+  function normalizeModelName(model) {
+    const cleaned = String(model || '').trim().toLowerCase();
+    if (!cleaned) return '';
+    return cleaned.includes(':') ? cleaned : `${cleaned}:latest`;
+  }
+
+  function formatModelBadge(model) {
+    const cleaned = String(model || '').trim();
+    if (!cleaned) return 'translategemma';
+    return cleaned.endsWith(':latest') ? cleaned.slice(0, -7) : cleaned;
+  }
+
+  function getActiveModelName() {
+    return currentMode === 'polish'
+      ? (appSettings.writingModel || DEFAULT_SETTINGS.writingModel)
+      : (appSettings.translationModel || DEFAULT_SETTINGS.translationModel);
+  }
+
   function updateEngineBadge() {
     const badge = document.querySelector('.engine-badge');
+    const activeModel = getActiveModelName();
     if (badge) {
-      const modelName = (appSettings.translationModel || DEFAULT_SETTINGS.translationModel).split(':')[0];
-      badge.textContent = modelName;
+      badge.textContent = formatModelBadge(activeModel);
+      badge.title = activeModel;
     }
-    $('footerEngine').textContent = `Ollama Engine • ${appSettings.translationModel}`;
+    $('footerEngine').textContent = `Ollama Engine • ${activeModel}`;
+  }
+
+  function isModelInstalled(model) {
+    const normalized = normalizeModelName(model);
+    if (!normalized) return false;
+    return installedOllamaModels.some((installed) => normalizeModelName(installed) === normalized);
   }
 
   function isModelAvailable(model) {
-    return installedOllamaModels.length === 0 || installedOllamaModels.includes(model);
+    if (!ollamaReachable) return true;
+    return isModelInstalled(model);
+  }
+
+  function populateModelSelect(selectId, inputId, presets) {
+    const select = $(selectId);
+    const input = $(inputId);
+    if (!select || !input) return;
+
+    const t = translations[currentUILang];
+    const currentValue = input.value.trim();
+    const currentNormalized = normalizeModelName(currentValue);
+    const seen = new Set();
+
+    select.textContent = '';
+
+    const presetLookup = new Map(presets.map((preset) => [normalizeModelName(preset.id), preset]));
+
+    if (installedOllamaModels.length > 0) {
+      const installedGroup = document.createElement('optgroup');
+      installedGroup.label = t.modelGroupInstalled;
+      installedOllamaModels.forEach((name) => {
+        const norm = normalizeModelName(name);
+        if (seen.has(norm)) return;
+        seen.add(norm);
+        const option = document.createElement('option');
+        option.value = name;
+        const preset = presetLookup.get(norm);
+        const note = preset ? ` (${currentUILang === 'de' ? preset.noteDe : preset.noteEn})` : '';
+        option.textContent = `${name}${note}`;
+        installedGroup.appendChild(option);
+      });
+      if (installedGroup.children.length > 0) select.appendChild(installedGroup);
+    }
+
+    const recommendedGroup = document.createElement('optgroup');
+    recommendedGroup.label = t.modelGroupRecommended;
+    presets.forEach((preset) => {
+      const norm = normalizeModelName(preset.id);
+      if (seen.has(norm)) return;
+      seen.add(norm);
+      const option = document.createElement('option');
+      option.value = preset.id;
+      const note = currentUILang === 'de' ? preset.noteDe : preset.noteEn;
+      option.textContent = `${preset.id} (${note})`;
+      recommendedGroup.appendChild(option);
+    });
+    if (recommendedGroup.children.length > 0) select.appendChild(recommendedGroup);
+
+    const otherGroup = document.createElement('optgroup');
+    otherGroup.label = t.modelGroupOther;
+    const customOption = document.createElement('option');
+    customOption.value = '__custom__';
+    customOption.textContent = t.modelOptionCustom;
+    otherGroup.appendChild(customOption);
+    select.appendChild(otherGroup);
+
+    const matchingOption = Array.from(select.options).find(
+      (opt) => opt.value !== '__custom__' && normalizeModelName(opt.value) === currentNormalized
+    );
+    if (matchingOption) {
+      select.value = matchingOption.value;
+      input.value = matchingOption.value;
+      input.classList.add('hidden');
+    } else {
+      select.value = '__custom__';
+      input.classList.remove('hidden');
+    }
+  }
+
+  function syncModelControlsFromInputs() {
+    populateModelSelect('settingTranslationModelSelect', 'settingTranslationModel', RECOMMENDED_MODELS.translation);
+    populateModelSelect('settingWritingModelSelect', 'settingWritingModel', RECOMMENDED_MODELS.writing);
+    renderModelPresets();
+    updateModelInstallHint();
+  }
+
+  function renderModelPresets() {
+    renderPresetGroup('translationModelPresets', 'settingTranslationModelSelect', 'settingTranslationModel', RECOMMENDED_MODELS.translation);
+    renderPresetGroup('writingModelPresets', 'settingWritingModelSelect', 'settingWritingModel', RECOMMENDED_MODELS.writing);
+  }
+
+  function renderPresetGroup(containerId, selectId, inputId, presets) {
+    const container = $(containerId);
+    const input = $(inputId);
+    if (!container || !input) return;
+
+    const currentNormalized = normalizeModelName(input.value);
+    const t = translations[currentUILang];
+    container.textContent = '';
+
+    presets.forEach((preset) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const installed = isModelInstalled(preset.id);
+      const isActive = currentNormalized === normalizeModelName(preset.id);
+      btn.className = `model-preset-chip${isActive ? ' active' : ''}${installed ? ' installed' : ''}`;
+      btn.title = installed
+        ? `${preset.id} (${t.modelTagInstalled})`
+        : `${preset.id} (ollama pull ${preset.id})`;
+
+      const dot = document.createElement('span');
+      dot.className = 'model-preset-dot';
+      dot.setAttribute('aria-hidden', 'true');
+
+      const name = document.createElement('span');
+      name.textContent = formatModelBadge(preset.id);
+
+      const tag = document.createElement('span');
+      tag.className = 'model-preset-tag';
+      tag.textContent = currentUILang === 'de' ? preset.noteDe : preset.noteEn;
+
+      btn.append(dot, name, tag);
+      btn.addEventListener('click', () => {
+        input.value = preset.id;
+        populateModelSelect(selectId, inputId, presets);
+        renderModelPresets();
+        updateModelInstallHint();
+      });
+      container.appendChild(btn);
+    });
+  }
+
+  function updateModelInstallHint() {
+    const hintBox = $('modelInstallHint');
+    const hintText = $('modelInstallHintText');
+    const cmdEl = $('modelInstallCommand');
+    if (!hintBox || !hintText || !cmdEl) return;
+
+    const t = translations[currentUILang];
+    const selectedModels = [
+      $('settingTranslationModel')?.value.trim(),
+      $('settingWritingModel')?.value.trim()
+    ].filter(Boolean);
+
+    const uniqueSelected = [];
+    selectedModels.forEach((model) => {
+      if (!uniqueSelected.some((existing) => normalizeModelName(existing) === normalizeModelName(model))) {
+        uniqueSelected.push(model);
+      }
+    });
+
+    const missing = ollamaReachable
+      ? uniqueSelected.filter((model) => !isModelInstalled(model))
+      : uniqueSelected;
+
+    if (missing.length === 0) {
+      hintBox.classList.add('hidden');
+      return;
+    }
+
+    hintText.textContent = ollamaReachable ? t.modelInstallHintText : t.modelInstallHintOffline;
+    cmdEl.textContent = missing.map((model) => `ollama pull ${model}`).join(' && ');
+    hintBox.classList.remove('hidden');
+  }
+
+  async function copyModelInstallCommand() {
+    const cmd = $('modelInstallCommand')?.textContent?.trim();
+    if (!cmd) return;
+    try {
+      await navigator.clipboard.writeText(cmd);
+      showToast(translations[currentUILang].toastCopied);
+    } catch (error) {
+      console.error('Fehler beim Kopieren des Befehls:', error);
+    }
   }
 
   function openAppSettingsModal() {
@@ -2436,7 +2771,11 @@ ${text}`;
     $('settingAutoTranslateToggle').checked = appSettings.autoTranslateOnPaste;
     $('settingTranslationModel').value = appSettings.translationModel;
     $('settingWritingModel').value = appSettings.writingModel;
-    showModal($('appSettingsModal'), $('settingTranslationModel'));
+    syncModelControlsFromInputs();
+    showModal($('appSettingsModal'), $('settingTranslationModelSelect'));
+    checkAndInitializeEngine().then(() => {
+      syncModelControlsFromInputs();
+    });
   }
 
   function closeAppSettingsModal() {
@@ -2450,20 +2789,21 @@ ${text}`;
     appSettings.translationModel = $('settingTranslationModel').value.trim() || DEFAULT_SETTINGS.translationModel;
     appSettings.writingModel = $('settingWritingModel').value.trim() || DEFAULT_SETTINGS.writingModel;
     delete appSettings.ollamaModel;
+    modelThinkingSupportCache.clear();
     saveAppSettings();
     closeAppSettingsModal();
     showToast(translations[currentUILang].toastSettingsSaved);
     checkAndInitializeEngine();
   }
 
-  function setLoading(isLoading) {
+  function setLoading(isLoading, modelOverride = null) {
     loadingSpinner.classList.toggle('hidden', !isLoading);
     translateBtn.disabled = isLoading;
     ['btnRefineFormal', 'btnRefineShort', 'btnRefineReply'].forEach((id) => {
       $(id).disabled = isLoading;
     });
     if (isLoading) {
-      const model = currentMode === 'polish' ? appSettings.writingModel : appSettings.translationModel;
+      const model = modelOverride || (currentMode === 'polish' ? appSettings.writingModel : appSettings.translationModel);
       $('loadingLabel').textContent = currentUILang === 'de'
         ? `Verarbeite mit ${model}...`
         : `Processing with ${model}...`;
@@ -2477,7 +2817,8 @@ ${text}`;
     } else {
       inputText.removeAttribute('dir');
     }
-    if (targetLang.value === 'fa') {
+    const effectiveOutputLang = currentMode === 'polish' ? detectedSource : targetLang.value;
+    if (effectiveOutputLang === 'fa') {
       outputText.setAttribute('dir', 'rtl');
     } else {
       outputText.removeAttribute('dir');
@@ -2489,34 +2830,36 @@ ${text}`;
     document.documentElement.setAttribute('data-theme', savedTheme);
   }
 
-  async function checkAndInitializeEngine() {
+  async function checkAndInitializeEngine({ showFeedback = false } = {}) {
+    const t = translations[currentUILang];
     try {
       const response = await fetch('http://localhost:11434/api/tags');
       if (!response.ok) throw new Error(`Ollama Status: ${response.status}`);
       const data = await response.json();
+      ollamaReachable = true;
       installedOllamaModels = Array.isArray(data.models)
         ? data.models.map((model) => model.name).filter(Boolean)
         : [];
-      const modelList = $('ollamaModelsList');
-      modelList.textContent = '';
-      installedOllamaModels.forEach((name) => {
-        const option = document.createElement('option');
-        option.value = name;
-        modelList.appendChild(option);
-      });
 
       const requiredModels = [appSettings.translationModel, appSettings.writingModel];
-      const missingModels = requiredModels.filter((name) => name && !installedOllamaModels.includes(name));
+      const missingModels = requiredModels.filter((name) => name && !isModelInstalled(name));
       backendStatusDot.classList.toggle('online', missingModels.length === 0);
       backendStatusDot.classList.toggle('offline', missingModels.length > 0);
       backendStatusDot.title = missingModels.length === 0
         ? 'Ollama aktiv'
-        : `Ollama aktiv – Modell fehlt: ${missingModels.join(', ')}`;
+        : `Ollama aktiv, Modell fehlt: ${missingModels.join(', ')}`;
+      if (showFeedback) {
+        showToast(t.modelsRefreshed(installedOllamaModels.length), 'success');
+      }
     } catch {
+      ollamaReachable = false;
       installedOllamaModels = [];
       backendStatusDot.classList.remove('online');
       backendStatusDot.classList.add('offline');
       backendStatusDot.title = 'Ollama nicht erreichbar';
+      if (showFeedback) {
+        showToast(t.modelsRefreshError, 'error');
+      }
     }
   }
 
@@ -2704,26 +3047,16 @@ Refined result in ${targetName}:`;
       showToast(t.modelMissing(appSettings.writingModel), 'error');
       return;
     }
-    const request = beginAIRequest();
+    const request = beginAIRequest(appSettings.writingModel);
     statusIndicator.textContent = t.refiningStatus;
 
     try {
-      const response = await fetch('http://localhost:11434/api/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: appSettings.writingModel,
-          prompt,
-          stream: false,
-          options: { temperature: 0.2 }
-        }),
-        signal: request.controller.signal
-      });
-
-      if (!response.ok) throw new Error(`Ollama Status: ${response.status}`);
-      const data = await response.json();
-      const refinedText = data.response ? data.response.trim() : '';
-      if (!refinedText) throw new Error('Leere Antwort');
+      const refinedText = await generateOllamaText(
+        appSettings.writingModel,
+        prompt,
+        0.2,
+        request.controller.signal
+      );
 
       addEntryToSession(requestContext.workspaceId, requestContext.sessionId, {
         id: uid('entry'),
@@ -2741,6 +3074,8 @@ Refined result in ${targetName}:`;
       if (isRequestContextActive(requestContext)) {
         outputText.value = refinedText;
         statusIndicator.textContent = t.statusDone;
+        if (target === 'fa') outputText.setAttribute('dir', 'rtl');
+        else outputText.removeAttribute('dir');
         scheduleDraftSave();
       } else {
         showToast(t.toastResultSavedElsewhere, 'info');
@@ -2751,7 +3086,7 @@ Refined result in ${targetName}:`;
       if (err.name === 'AbortError') return;
       console.error('Refine Fehler:', err);
       if (isRequestContextActive(requestContext)) statusIndicator.textContent = t.statusError;
-      showToast(t.statusError, 'error');
+      showToast(t.engineError, 'error');
     } finally {
       finishAIRequest(request);
     }

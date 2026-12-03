@@ -24,7 +24,7 @@ node --check app.js
 bash -n scripts/build-macos.sh
 plutil -lint Info.plist
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  git diff --check HEAD
+  git --no-pager diff --check HEAD
 fi
 swiftc main.swift LaberDatabase.swift \
   -target "$swift_target" \

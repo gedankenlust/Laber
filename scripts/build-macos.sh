@@ -47,6 +47,7 @@ if [[ "$actual_deployment_target" != "$deployment_target" ]]; then
   exit 1
 fi
 
+xattr -cr "$app_dir"
 codesign --force --deep --sign - "$app_dir"
 codesign --verify --deep --strict "$app_dir"
 

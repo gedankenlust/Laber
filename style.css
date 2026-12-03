@@ -1659,7 +1659,26 @@ textarea[dir="rtl"] {
    ============================================================= */
 
 .settings-modal-card {
-  max-width: 540px;
+  max-width: 560px;
+  max-height: 88vh;
+  overflow-y: auto;
+}
+
+.custom-input {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-input);
+  color: var(--text-main);
+  padding: 10px 12px;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  outline: none;
+  transition: border-color var(--transition-fast);
+}
+
+.custom-input:focus-visible {
+  border-color: var(--border-focus);
 }
 
 .settings-modal-body {
@@ -1667,6 +1686,142 @@ textarea[dir="rtl"] {
   flex-direction: column;
   gap: 16px;
   padding: 16px 0;
+}
+
+.settings-model-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.model-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-btn);
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 0.74rem;
+  font-weight: 500;
+  padding: 4px 10px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.model-refresh-btn:hover {
+  color: var(--text-main);
+  border-color: var(--border-focus);
+  background: var(--bg-hover);
+}
+
+.model-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.model-preset-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  padding: 4px 10px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.model-preset-chip:hover {
+  border-color: var(--border-focus);
+  background: var(--bg-hover);
+}
+
+.model-preset-chip.active {
+  border-color: var(--border-focus);
+  background: var(--accent-glow);
+  color: var(--text-accent);
+}
+
+.model-preset-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--border-strong);
+  flex-shrink: 0;
+}
+
+.model-preset-chip.installed .model-preset-dot {
+  background: var(--status-online);
+  box-shadow: 0 0 6px var(--status-online);
+}
+
+.model-preset-tag {
+  font-family: var(--font-body);
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
+.model-install-hint {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-input);
+  background: var(--bg-input);
+  border: 1px dashed var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.model-install-hint-copy {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.model-install-cmd-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.model-install-cmd {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--text-accent);
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.model-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-btn);
+  color: var(--text-main);
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  padding: 4px 10px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all var(--transition-fast);
+}
+
+.model-copy-btn:hover {
+  border-color: var(--border-focus);
+  color: var(--text-accent);
 }
 
 .settings-group {

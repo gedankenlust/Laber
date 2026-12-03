@@ -83,17 +83,17 @@ The WebKit interface communicates with Swift through a small native bridge for S
 - macOS 11 or newer on Apple silicon or Intel
 - Apple Command Line Tools or Xcode with `swiftc`
 - [Ollama](https://ollama.com/) installed and running
-- A local translation model, by default `translategemma:latest`
-- A local writing model, by default `gemma3:4b`
+- A local translation model, by default `translategemma:latest` (also supports `translategemma:12b`, `translategemma:27b`, or `gemma4:e4b` / `gemma4:12b`)
+- A local writing model, by default `gemma3:4b` (recommended upgrade: `gemma4:e4b`, `gemma4:12b`, or `gemma4:26b`)
 
-Install the default models with:
+Install the default or recommended Gemma 4 models with:
 
 ```bash
 ollama pull translategemma:latest
-ollama pull gemma3:4b
+ollama pull gemma4:e4b
 ```
 
-Both model names can be changed in Laber's settings.
+Both model names can be switched directly in Laber's settings, including built-in presets and automatic thinking-mode handling for Gemma 4 models.
 
 ## Build from source
 

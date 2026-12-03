@@ -159,8 +159,8 @@
   <div id="appSettingsModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="appSettingsTitle">
     <div class="modal-card settings-modal-card" tabindex="-1">
       <div class="modal-header">
-        <h3 id="appSettingsTitle">ALLGEMEINE EINSTELLUNGEN</h3>
-        <button id="closeAppSettingsBtn" class="modal-close-btn" aria-label="Schließen">
+        <h2 id="appSettingsTitle">ALLGEMEINE EINSTELLUNGEN</h2>
+        <button id="closeAppSettingsBtn" type="button" class="close-btn" aria-label="Schließen">
           <svg class="lucide-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
         </button>
       </div>
@@ -200,19 +200,41 @@
 
         <!-- Setting 4: Ollama Models -->
         <div class="settings-group">
-          <label for="settingTranslationModel" id="lblSettingTranslationModel" class="field-label">ÜBERSETZUNGSMODELL</label>
-          <input id="settingTranslationModel" type="text" class="custom-input" value="translategemma:latest" placeholder="z.B. translategemma:latest" list="ollamaModelsList">
+          <div class="settings-model-header">
+            <label for="settingTranslationModelSelect" id="lblSettingTranslationModel" class="field-label">ÜBERSETZUNGSMODELL</label>
+            <button id="refreshOllamaModelsBtn" type="button" class="model-refresh-btn" title="Installierte Ollama-Modelle neu laden" aria-label="Installierte Ollama-Modelle neu laden">
+              <svg class="lucide-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+              <span id="lblRefreshModels">Modelle prüfen</span>
+            </button>
+          </div>
+          <select id="settingTranslationModelSelect" class="custom-select"></select>
+          <input id="settingTranslationModel" type="text" class="custom-input hidden" value="translategemma:latest" placeholder="z.B. translategemma:latest" autocomplete="off">
           <span id="descSettingTranslationModel" class="settings-help">Lokales Ollama-Modell für Übersetzungen</span>
+          <div id="translationModelPresets" class="model-presets" role="group" aria-label="Empfohlene Übersetzungsmodelle"></div>
         </div>
         <div class="settings-group">
-          <label for="settingWritingModel" id="lblSettingWritingModel" class="field-label">SCHREIBMODELL</label>
-          <input id="settingWritingModel" type="text" class="custom-input" value="gemma3:4b" placeholder="z.B. gemma3:4b" list="ollamaModelsList">
+          <label for="settingWritingModelSelect" id="lblSettingWritingModel" class="field-label">SCHREIBMODELL</label>
+          <select id="settingWritingModelSelect" class="custom-select"></select>
+          <input id="settingWritingModel" type="text" class="custom-input hidden" value="gemma3:4b" placeholder="z.B. gemma4:e4b" autocomplete="off">
           <span id="descSettingWritingModel" class="settings-help">Lokales Ollama-Modell für Polieren und Antwortentwürfe</span>
-          <datalist id="ollamaModelsList"></datalist>
+          <div id="writingModelPresets" class="model-presets" role="group" aria-label="Empfohlene Schreibmodelle"></div>
+          <div id="modelInstallHint" class="model-install-hint hidden" role="status" aria-live="polite">
+            <div class="model-install-hint-copy">
+              <svg class="lucide-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
+              <span id="modelInstallHintText">Noch nicht lokal installiert. Im Terminal ausführen:</span>
+            </div>
+            <div class="model-install-cmd-row">
+              <code id="modelInstallCommand" class="model-install-cmd">ollama pull gemma4:e4b</code>
+              <button id="copyModelInstallBtn" type="button" class="model-copy-btn" title="Befehl kopieren" aria-label="Befehl kopieren">
+                <svg class="lucide-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                <span id="lblCopyInstallCmd">Kopieren</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
       <div class="modal-footer">
-        <button id="saveAppSettingsBtn" type="button" class="btn-primary">Fertig</button>
+        <button id="saveAppSettingsBtn" type="button" class="btn-primary">Speichern</button>
       </div>
     </div>
   </div>
@@ -473,21 +495,27 @@
               <span id="lblStarterTemplates" class="starter-templates-heading">Oder starte direkt mit einer Vorlage:</span>
               <div class="starter-templates-grid">
                 <button type="button" class="starter-template-card" data-template="email">
-                  <span class="starter-card-icon">✉️</span>
+                  <span class="starter-card-icon">
+                    <svg class="lucide-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                  </span>
                   <span class="starter-card-text">
                     <strong id="tplEmailTitle">Kunden-Mail</strong>
                     <span id="tplEmailDesc">B2B Angebot & Rückfrage (Formell)</span>
                   </span>
                 </button>
                 <button type="button" class="starter-template-card" data-template="academic">
-                  <span class="starter-card-icon">🔬</span>
+                  <span class="starter-card-icon">
+                    <svg class="lucide-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18h8"/><path d="M3 22h18"/><path d="m14 22 .77-3.85a4 4 0 0 0-.77-3.15l-3-4a4 4 0 0 0-4.8-.85l-.2.1a4 4 0 0 0-2 3.45V22"/><path d="m9 8 3 3"/><path d="m14 13 3-3"/><path d="m20 4-4 4"/></svg>
+                  </span>
                   <span class="starter-card-text">
                     <strong id="tplAcademicTitle">Technischer Text</strong>
                     <span id="tplAcademicDesc">Spezifikation & Fachbegriffe</span>
                   </span>
                 </button>
                 <button type="button" class="starter-template-card" data-template="summary">
-                  <span class="starter-card-icon">📋</span>
+                  <span class="starter-card-icon">
+                    <svg class="lucide-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg>
+                  </span>
                   <span class="starter-card-text">
                     <strong id="tplSummaryTitle">Zusammenfassung</strong>
                     <span id="tplSummaryDesc">Kompakte Stichpunkte & Notizen</span>
